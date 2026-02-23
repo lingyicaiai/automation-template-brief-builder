@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Automation Template Brief Builder</title>
+  <style>
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:960px;margin:32px auto;padding:0 16px;line-height:1.5;color:#111}
+    h1{font-size:28px;margin-bottom:8px} .muted{color:#666}
+    textarea,input,select,button{width:100%;padding:10px;border:1px solid #ddd;border-radius:8px;font-size:14px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.card{border:1px solid #eee;border-radius:12px;padding:14px;margin-top:14px}
+    button{cursor:pointer;background:#111;color:#fff;border:none;font-weight:600}
+    pre{background:#0b1020;color:#dce5ff;padding:12px;border-radius:8px;overflow:auto}
+    @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <h1>Automation Template Brief Builder</h1>
+  <p class="muted">把“我想自动化 XXX”快速转成可执行模板：SOP、字段清单、n8n/Zapier 基础流程 JSON。</p>
+
+  <div class="card">
+    <label>你的需求描述</label>
+    <textarea id="need" rows="4" placeholder="例如：每天收集 Product Hunt 新品，筛掉融资新闻，输出中文摘要到 Notion"></textarea>
+    <div class="grid" style="margin-top:12px">
+      <div><label>触发频率</label><select id="freq"><option>每小时</option><option>每天</option><option>每周</option></select></div>
+      <div><label>目标平台</label><select id="target"><option>n8n</option><option>Zapier</option><option>Make</option></select></div>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <div><label>输入来源</label><input id="source" placeholder="RSS / API / CSV / 表单" /></div>
+      <div><label>输出目的地</label><input id="dest" placeholder="Notion / Google Sheet / Slack" /></div>
+    </div>
+    <button id="gen" style="margin-top:12px">生成模板</button>
+  </div>
+
+  <div class="card"><h3>SOP 模板</h3><pre id="sop">等待生成...</pre></div>
+  <div class="card"><h3>字段清单</h3><pre id="fields">等待生成...</pre></div>
+  <div class="card"><h3>流程 JSON（基础版）</h3><pre id="json">等待生成...</pre></div>
+
+<script>
+const $ = (id)=>document.getElementById(id);
+$("gen").onclick=()=>{
+  const need=$("need").value.trim()||"（未填写具体需求）";
+  const freq=$("freq").value, target=$("target").value;
+  const source=$("source").value.trim()||"待定来源";
+  const dest=$("dest").value.trim()||"待定目的地";
+
+  const sop = [
+    `1) 明确目标：${need}`,
+    `2) 设定触发器：${freq}`,
+    `3) 拉取数据：来源 ${source}`,
+    `4) 过滤/清洗：去重、异常值处理、关键词过滤`,
+    `5) 转换结构：统一字段映射为 title/url/time/tag/summary`,
+    `6) 输出结果：写入 ${dest}`,
+    `7) 监控告警：失败重试 2 次，失败通知到 IM`
+  ].join("\n");
+
+  const fields = {
+    input_required:["title","url","created_at"],
+    input_optional:["author","category","score"],
+    transform:["dedupe_key","language","summary_length"],
+    output:["destination","format","notify_channel"]
+  };
+
+  const flow = {
+    name:"auto-template-flow",
+    platform:target,
+    trigger:{type:"schedule",value:freq},
+    steps:[
+      {id:"fetch",type:"source.fetch",config:{source}},
+      {id:"filter",type:"data.filter",config:{rules:["dedupe","keyword_exclude"]}},
+      {id:"map",type:"data.map",config:{schema:["title","url","time","summary"]}},
+      {id:"deliver",type:"destination.write",config:{dest}},
+      {id:"notify",type:"im.notify",config:{on:"failure"}}
+    ]
+  };
+
+  $("sop").textContent=sop;
+  $("fields").textContent=JSON.stringify(fields,null,2);
+  $("json").textContent=JSON.stringify(flow,null,2);
+};
+</script>
+</body>
+</html>
